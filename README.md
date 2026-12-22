@@ -8,7 +8,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
 </p>
 
-Reelkeeper finds your movies and shows wherever they are, tells you what Plex has lost track of, and adds finished downloads to Plex by itself. After that, Plex is only for watching.
+Reelkeeper finds your movies and shows wherever they are, tells you what Plex has lost track of, and adds finished downloads to Plex by itself. You only open Plex to watch.
 
 <p align="center">
   <img src="docs/media/fix.webp" width="780" alt="14 posters are marked “Drive letter changed”. In Folders, Reelkeeper shows that E:\Movies is now F:\Movies. One click on “Fix in Plex” and all 14 are back. Then a new movie arrives and is added to Plex by itself.">

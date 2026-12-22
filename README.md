@@ -130,6 +130,7 @@ A movie can only be shared if it has a folder of its own, named after it.
 ## More
 
 - **Start with Windows.** Press Win + R, type `shell:startup`, and put a shortcut to `Reelkeeper.exe` in the folder that opens.
+- **Update it.** Quit Reelkeeper and replace its folder with the one from the new zip. Your choices are kept.
 - **Move it.** Move the whole folder. `Reelkeeper.exe` needs the files beside it.
 - **Remove it.** Quit Reelkeeper and delete its folder, then `%LOCALAPPDATA%\Reelkeeper`. If you no longer want them, delete the "Shared with friends" library and the "(watch in ...)" collections in Plex.
 - **Build it yourself.** `build.ps1` runs the tests and builds the app, and needs Python 3.12 or newer. `python app.py` runs it without building.

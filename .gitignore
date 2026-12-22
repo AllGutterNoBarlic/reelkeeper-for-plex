@@ -1,0 +1,9 @@
+# the built app, whatever its name
+/*/*.exe
+/*/*.exe.config
+/*/_internal/
+/*.zip
+/build.txt
+# your own name and logo
+/mybrand/
+__pycache__/

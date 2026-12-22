@@ -1,0 +1,6 @@
+{
+  "name": "Reelkeeper",
+  "title": "Reelkeeper for Plex",
+  "accent": ["#1b6480", "#72bcdb"],
+  "on_accent": ["#fff", "#0b212b"]
+}

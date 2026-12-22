@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>%TITLE%</title>
+<link rel="icon" href="%LOGO%">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f5f5f4, #161718); --panel: light-dark(#fff, #1f2022); --raised: light-dark(#e9e9e7, #2b2c2f);
+  --line: light-dark(#dcdcd9, #2f3033); --edge: light-dark(#c4c4c0, #46474b);
+  --text: light-dark(#1f2022, #ececea); --dim: light-dark(#62625f, #a0a09d);
+  --accent: light-dark(%ACCENT%); --on-accent: light-dark(%ON_ACCENT%);
+  --ok: light-dark(#2b6b3f, #83c795); --warn: light-dark(#9a4a12, #eda37a); --bad: light-dark(#a8332a, #f0958c);
+}
+* { box-sizing: border-box; }
+html { scrollbar-color: var(--edge) transparent; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
+header { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--line); padding-top: 16px; }
+.bar { display: flex; align-items: center; gap: 8px; }
+h1 { font-size: 18px; font-weight: 600; margin: 0 16px 0 0; display: flex; align-items: center; gap: 8px; }
+h1 img { width: 32px; height: 32px; }
+.find { position: relative; flex: 1; min-width: 0; }
+.find svg { position: absolute; left: 12px; top: 12px; width: 16px; height: 16px; fill: none; stroke: var(--dim); stroke-width: 1.5; stroke-linecap: round; pointer-events: none; }
+input[type=search], input[type=text] { width: 100%; height: 40px; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0 12px; }
+input[type=search] { padding-left: 36px; }
+input::placeholder { color: var(--dim); opacity: 1; }
+input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+button, select { font: inherit; font-size: 14px; height: 32px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0 12px; cursor: pointer; white-space: nowrap; }
+button, select, .art { transition: color .12s, background-color .12s, border-color .12s; }
+button:hover, select:hover { background: var(--raised); border-color: var(--edge); }
+button:disabled { opacity: .5; cursor: default; }
+.bar button { height: 40px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=search]:focus-visible, input[type=text]:focus-visible { outline-color: transparent; border-color: var(--accent); }
+nav { display: flex; gap: 16px; margin: 8px -4px 0; overflow-x: auto; scrollbar-width: none; }
+nav button { height: 40px; background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 0 4px; color: var(--dim); font-size: 15px; }
+nav button:hover { background: none; color: var(--text); }
+nav button:focus-visible { outline-offset: -2px; }
+nav button[aria-current=true] { color: var(--text); border-color: var(--accent); font-weight: 600; }
+@media (max-width: 520px) { nav { gap: 8px; } nav button { font-size: 14px; } }
+nav span { color: var(--dim); font-size: 13px; font-weight: 400; margin-left: 6px; font-variant-numeric: tabular-nums; }
+main.wrap { padding-top: 20px; padding-bottom: 72px; }
+p { text-wrap: pretty; }
+.note { margin: 0 0 16px; color: var(--dim); max-width: 80ch; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 16px; }
+.chips button { background: none; border-color: transparent; color: var(--dim); }
+.chips button:hover { background: var(--panel); color: var(--text); }
+.chips button[aria-pressed=true] { background: var(--raised); color: var(--text); font-weight: 600; }
+.chips span { color: var(--dim); font-size: 13px; font-weight: 400; margin-left: 6px; font-variant-numeric: tabular-nums; }
+.list { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.row { display: flex; gap: 16px; align-items: center; padding: 12px 16px; }
+.row + .row { border-top: 1px solid var(--line); }
+.info { flex: 1; min-width: 0; }
+.name { font-weight: 600; overflow-wrap: anywhere; }
+.name small { color: var(--dim); font-weight: 400; font-size: 14px; margin-left: 8px; }
+.path { font: 13px/1.45 Consolas, ui-monospace, monospace; color: var(--dim); overflow-wrap: anywhere; }
+.state { font-size: 14px; }
+.ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); } .dim { color: var(--dim); }
+.acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.main:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
+h2 { font-size: 16px; font-weight: 600; margin: 28px 0 8px; } h2:first-child { margin-top: 0; }
+ol { margin: 0 0 16px; padding-left: 24px; color: var(--dim); max-width: 72ch; }
+.empty { padding: 36px 16px; text-align: center; color: var(--dim); }
+.empty h2 { color: var(--text); } .empty p { margin: 0 auto 4px; max-width: 60ch; }
+.tools { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.tools .chips { margin: 0; }
+.wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 24px 16px; }
+.card { display: block; height: auto; background: none; border: 0; padding: 0; text-align: left; white-space: normal; min-width: 0; border-radius: 8px; }
+.card:hover { background: none; }
+.art { position: relative; display: grid; place-items: center; aspect-ratio: 2 / 3; padding: 12px; overflow: hidden; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); color: var(--dim); text-align: center; overflow-wrap: anywhere; }
+.art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.art b { position: absolute; left: 8px; bottom: 8px; padding: 2px 8px; border-radius: 4px; background: var(--bg); color: var(--warn); font-size: 12px; font-weight: 600; }
+.card:hover .art { border-color: var(--accent); }
+.card .t { display: block; margin-top: 8px; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card small { color: var(--dim); font-size: 13px; }
+dialog { width: min(860px, calc(100vw - 28px)); max-height: calc(100vh - 40px); padding: 0; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 16px; }
+dialog::backdrop { background: rgb(0 0 0 / .6); }
+.sheet { padding: 24px; }
+.about { display: grid; grid-template-columns: 200px 1fr; align-items: start; gap: 24px; margin-bottom: 20px; }
+.about h2 { font-size: 22px; line-height: 1.25; margin: 0 0 4px; } .about p { margin: 0 0 12px; }
+.share { padding: 16px; margin-bottom: 20px; border: 1px solid var(--line); border-radius: 12px; }
+.share p { margin: 0 0 4px; } .share ol { margin: 8px 0 16px; color: inherit; }
+.invite { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; } .invite label { display: flex; gap: 8px; align-items: center; }
+.art b.on { color: var(--ok); }
+.welcome h2 { font-size: 18px; } .welcome p { margin: 0 0 12px; }
+.welcome .acts { justify-content: flex-start; align-items: center; gap: 12px; }
+footer { position: fixed; inset: auto 0 0; z-index: 2; display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 16px 0 8px; background: var(--panel); border-top: 1px solid var(--line); color: var(--dim); font-size: 13px; }
+footer > button { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; background: none; border-color: transparent; border-radius: 6px; font-size: 13px; }
+footer svg, #log header svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+footer > button[aria-expanded=true] svg { transform: rotate(180deg); }
+#status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#status.bad { color: var(--bad); }
+#build { white-space: nowrap; font-variant-numeric: tabular-nums; }
+#log { position: fixed; left: 8px; bottom: 40px; z-index: 2; width: min(360px, calc(100vw - 16px)); display: flex; flex-direction: column; max-height: min(320px, calc(100vh - 200px)); background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; box-shadow: 0 8px 24px rgb(0 0 0 / .3); overflow: hidden; }
+#log[hidden] { display: none; }
+#log header { position: static; display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 16px; background: none; font-size: 14px; font-weight: 600; }
+#log header button { height: 24px; padding: 0 8px; background: none; border-color: transparent; border-radius: 6px; font-size: 13px; font-weight: 400; color: var(--dim); }
+#log header button:hover { background: var(--raised); color: var(--text); }
+#entries { overflow-y: auto; padding: 4px; font-size: 14px; }
+#entries > * { display: block; width: 100%; height: auto; padding: 6px 12px; border: 0; border-radius: 8px; background: none; text-align: left; white-space: normal; font-size: 14px; }
+#entries > button:hover { background: var(--raised); }
+#entries small { display: block; color: var(--dim); font-size: 13px; } #entries small.bad { color: var(--bad); }
+form { display: flex; gap: 8px; margin-top: 12px; } form button { height: 40px; }
+label.auto { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; width: fit-content; }
+@media (max-width: 760px) { .bar { flex-wrap: wrap; } h1 { flex: 1; margin: 0; } .find { order: 3; flex-basis: 100%; } .bar button { height: 32px; } }
+@media (max-width: 640px) { .about { grid-template-columns: 110px 1fr; gap: 16px; } .sheet { padding: 16px; } .wall { grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 16px 12px; } .wrap { padding: 0 16px; } .row { flex-direction: column; align-items: stretch; gap: 8px; } .acts { justify-content: flex-start; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="bar"><h1><img src="%LOGO%" alt="">%NAME%</h1>
+    <div class="find"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg><input type="search" id="q" placeholder="Search titles, people or genres" aria-label="Find a movie or show" autofocus></div>
+    <button data-post="deep" title="Looks beyond your watched folders. Can take several minutes.">Search every drive</button>
+    <button data-post="refresh">Check now</button></div>
+  <nav id="tabs"></nav>
+</div></header>
+<main class="wrap" id="main"><div class="list empty">Loading your library</div></main>
+<section id="log" aria-label="Activity" hidden><header>Activity<button data-log>Minimize</button></header><div id="entries"></div></section>
+<footer><button data-log aria-expanded="false" aria-controls="log"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.5 7.5 3.5-3.5 3.5 3.5"/></svg>Activity</button><div id="status" role="status">Starting</div><div id="build"></div></footer>
+<dialog id="detail" aria-labelledby="dt"></dialog>
+<script>
+const $ = s => document.querySelector(s);
+const NAME = $('h1').textContent;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const STATES = {
+  ok: ['ok', 'In Plex'],
+  shifted: ['warn', 'Safe. The drive letter changed, so Plex is looking in the wrong place'],
+  moved: ['warn', 'Moved. Plex still has the old location'],
+  unplugged: ['warn', 'Its drive is not connected'],
+  othercopy: ['warn', 'Plex’s file is gone, but this other copy exists'],
+  gone: ['bad', 'Not found in any folder checked so far'],
+  ready: ['ok', 'Ready to add to Plex'],
+  refused: ['bad', 'Plex scanned this but did not add it. Check the file name'],
+  unwatched: ['warn', 'Plex does not watch this folder for this type of video'],
+  downloading: ['dim', 'Still downloading, or in a temp folder'],
+  file: ['dim', 'Not in Plex'],
+  'file-offline': ['dim', 'Not in Plex. Its drive is not connected'],
+};
+const SHORT = { shifted: 'Drive letter changed', moved: 'Moved', unplugged: 'Unplugged', othercopy: 'Other copy exists', gone: 'Not found',
+  ready: 'Ready', unwatched: 'Folder not in Plex', downloading: 'Downloading', refused: 'Plex skipped' };
+const CHOICES = { auto: 'Add finished downloads to Plex automatically', tidy: 'Hide titles that Plex lists twice, as a movie and as a show' };
+const choice = (k, on, kind) => `<label class="auto"><input type="checkbox" data-${kind}="${k}" ${on ? 'checked' : ''}> ${CHOICES[k]}</label>`;
+const count = (n, what) => `${n.toLocaleString()} ${what}${n === 1 ? '' : 's'}`;
+const picks = { auto: true, tidy: true };       // what is ticked in the welcome
+const MISSING = ['shifted', 'moved', 'unplugged', 'othercopy', 'gone'], NEW = ['ready', 'unwatched', 'downloading', 'refused'];
+let data = null, st = {}, tab = 'find', filter = '', working = '', confirming = '';
+let lib, libError = '', problem = '', libAt, libWait = 0, open = '', kind = '', order = localStorage.order || 'title';   // lib: null while Plex is not answering
+
+const words = s => (s || '').normalize('NFKD').toLowerCase().replace(/[\p{M}'’]/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const size = n => n ? (n / 2 ** 30).toFixed(1) + ' GB' : '';
+// Redraws part of the page only if it changed, and keeps keyboard focus on the same control.
+function draw(box, html) {
+  if (box.html === html) return;
+  const at = document.activeElement, top = box.scrollTop;
+  const same = box !== at && box.contains(at) && [...at.attributes].filter(a => /^(id|data-.+)$/.test(a.name)).map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
+  box.innerHTML = box.html = html;
+  box.scrollTop = top;
+  if (same) box.querySelector(same)?.focus({ preventScroll: true });
+}
+const copyBtn = p => `<button data-copy="${esc(p)}">Copy path</button>`;
+
+async function post(url, body = {}) {
+  try {
+    const r = await fetch('/api/' + url, { method: 'POST', headers: { 'X-App': '1' }, body: JSON.stringify(body) });
+    if (!r.ok) throw Error((await r.json()).error);
+    poll();
+    return true;
+  } catch (e) { say(e.name === 'TypeError' ? NAME + ' is not running' : e.message, true); return false; }
+}
+let hold = 0;
+function say(text, bad, seconds = 5) {
+  if (bad && open) { problem = text; detail(); }
+  $('#status').ariaLive = 'polite'; $('#status').textContent = text; $('#status').className = bad ? 'bad' : ''; hold = Date.now() + seconds * 1000;
+  if (said[0]?.text !== text) { said.unshift({ text, bad, at: Date.now() / 1000 }); said.length = Math.min(said.length, 20); if (bad && !open) logOpen(true); }
+  log();
+}
+
+// The activity log: what is on its way, what reached Plex in the last three days, and messages since the window opened.
+let said = [], told = new Set();
+function logOpen(on) { $('#log').hidden = !on; $('footer button').setAttribute('aria-expanded', on); }
+function log() {
+  const coming = data && st.auto ? data.items.filter(i => i.due || i.status === 'ready') : [], came = data ? arrived() : [];
+  const entry = (g, at, text) => { const key = g.files[0].plex, tag = key ? 'button' : 'div';
+    return { at, html: `<${tag} ${key ? `data-card="${key}"` : ''}>${esc(g.name)}<small>${[g.many, text].filter(Boolean).join(' · ')}</small></${tag}>` }; };
+  const list = [...groups(coming).map(g => entry(g, Infinity, 'On its way to Plex')),
+    ...groups(came).map(g => { const at = Math.max(...g.files.map(i => i.arrived)); return entry(g, at, 'Added to Plex ' + when(at)); }),
+    ...said.map(m => ({ at: m.at, html: `<div>${esc(m.text)}<small class="${m.bad ? 'bad' : ''}">${m.bad ? 'Problem · ' : ''}${when(m.at)}</small></div>` }))]
+    .sort((a, b) => a.at === b.at ? 0 : b.at - a.at);
+  const html = list.map(e => e.html).join('') || '<div class="dim">Nothing new in the last 3 days</div>';
+  draw($('#entries'), html);
+  // Opens by itself only for news: a new download, or something added since the last time it was shown.
+  const seen = +localStorage.seen || (localStorage.seen = Date.now() / 1000), newest = Math.max(0, ...came.map(i => i.arrived));
+  const news = groups(coming).map(g => g.name).filter(n => !told.has(n));
+  news.forEach(n => told.add(n));
+  if (newest > seen) localStorage.seen = newest;
+  if (newest > seen || news.length) logOpen(true);
+}
+
+async function poll() {
+  if (document.hidden) return;
+  try {
+    const was = st;
+    st = await (await fetch('/api/status')).json();
+    const label = $('#build');
+    if (label.textContent && label.textContent !== st.build) return location.reload();     // a new version was started
+    label.textContent = st.build;
+    if (!data || st.version !== data.version) {
+      data = await (await fetch('/api/data')).json(); data.items.forEach(i => i.words = words([i.title, i.year, i.path || i.plexPath].join(' '))); render();
+    } else if (['error', 'plex', 'welcome'].some(k => st[k] !== was[k])) render();
+    log();
+    if (st.last && st.last !== libAt && Date.now() > libWait) { libAt = st.last; await library(); }
+    if (Date.now() > hold) {
+      const t = st.busy || st.error || (st.last ? 'Checked at ' + new Date(st.last * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Starting');
+      $('#status').ariaLive = 'off'; $('#status').textContent = t; $('#status').className = !st.busy && st.error ? 'bad' : '';
+    }
+  } catch { say(NAME + ' is not running. Start it again to continue.', true); }
+}
+
+const arrived = () => data.items.filter(i => i.arrived);
+const show = i => i.tv ? i.title.replace(/ S\d+E\d+.*$/, '') : i.title;
+function groups(items) {
+  const by = {};
+  items.forEach(i => (by[i.plex || show(i).toLowerCase()] ??= []).push(i));
+  return Object.values(by).map(files => ({ name: show(files[0]), many: files[0].tv ? files.length === 1 ? '1 episode' : `${files.length} episodes` : '', files }));
+}
+const when = t => { const d = new Date(t * 1000); return (d.toDateString() === new Date().toDateString() ? '' : d.toLocaleDateString([], { weekday: 'long' }) + ' ') + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+
+async function library() {
+  try {
+    const r = await fetch('/api/library'), d = await r.json();
+    if (!r.ok) throw Error(d.error);
+    lib = d.cards;
+    lib.forEach(c => c.words = words([c.title, c.year, ...c.genres, ...c.directors, ...c.cast].join(' ')));
+    libError = '';
+  } catch (e) { lib ??= null; libAt = null; libError = e.message; libWait = Date.now() + 15000; }
+  render();
+}
+
+function art(c, note) {
+  return `<span class="art">${esc(c.title)}${c.poster ? `<img src="/api/poster/${c.key}?v=${esc(c.poster)}" alt="" loading="lazy">` : ''}${note ? `<b class="${note === 'Shared' || note === 'New' ? 'on' : ''}">${note}</b>` : ''}</span>`;
+}
+
+function trouble(c) {
+  const bad = c.files.filter(i => MISSING.includes(i.status) && !i.spare);
+  return !bad.length ? '' : c.tv ? `${bad.length} missing` : c.files.some(i => i.status === 'ok') ? '' : SHORT[bad[0].away ? 'unplugged' : bad[0].status];
+}
+
+// Plex's titles joined with the files behind them. Old entries, with no file left or one Plex also has under
+// another title, are skipped.
+function cards() {
+  const files = {}, twins = new Set(data.twins);
+  data.items.forEach(i => { if (i.plex) (files[i.plex] ??= []).push(i); });
+  const working = new Set(data.items.filter(i => i.status === 'ok').map(i => i.path)), old = i => i.status !== 'ok' && working.has(i.path);
+  return lib.filter(c => files[c.key] && !twins.has(c.key) && !files[c.key].every(old)).map(c => ({ ...c, files: files[c.key], shared: files[c.key].some(i => i.shared) }));
+}
+
+const ORDERS = {
+  title: ['Title', (a, b) => a.sort.localeCompare(b.sort, undefined, { numeric: true })],
+  added: ['Recently added', (a, b) => b.added - a.added],
+  year: ['Newest release', (a, b) => (b.year || 0) - (a.year || 0)],
+  rating: ['Highest rated', (a, b) => (b.rating || 0) - (a.rating || 0)],
+};
+
+function wall(list, q) {
+  const count = tv => list.filter(c => c.tv === tv).length, phrase = q.join(' ');
+  const is = (c, k) => !k || (k === 'shared' ? c.shared : c.tv === (k === 'tv')), shares = list.filter(c => c.shared).length;
+  if (!list.some(c => is(c, kind))) kind = '';
+  const html = `<div class="tools"><div class="chips">${[['', 'All', list.length], ['movie', 'Movies', count(false)], ['tv', 'TV shows', count(true)], ['shared', 'Shared', shares]].filter(k => !k[0] || k[2])
+    .map(([k, n, c]) => `<button data-kind="${k}" aria-pressed="${k === kind}">${n}<span>${c}</span></button>`).join('')}</div>
+    <select id="order" aria-label="Sort by">${Object.entries(ORDERS).map(([k, o]) => `<option value="${k}" ${k === order ? 'selected' : ''}>${o[0]}</option>`).join('')}</select></div>`;
+  const by = (ORDERS[order] || ORDERS.title)[1], first = c => q.length ? words(c.title).startsWith(phrase) : 0;
+  return html + `<div class="wall">${list.filter(c => is(c, kind)).sort((a, b) => first(b) - first(a) || by(a, b)).map(c =>
+    `<button class="card" data-card="${c.key}">${art(c, trouble(c) || (c.shared ? 'Shared' : c.files.some(i => Date.now() / 1000 - i.arrived < 86400) ? 'New' : ''))}<span class="t" title="${esc(c.title)}">${esc(c.title)}</span><small>${c.year || '&nbsp;'}</small></button>`).join('')}</div>`;
+}
+
+function detail() {
+  const box = $('#detail'), c = open && lib && cards().find(c => c.key === open);
+  if (!c) { open = ''; if (box.open) box.close(); return; }
+  const time = c.minutes && !c.tv ? `${c.minutes >= 60 ? Math.floor(c.minutes / 60) + ' h ' : ''}${c.minutes % 60} min` : '';
+  const facts = [c.year, time, c.tv && (c.files.length === 1 ? '1 episode' : c.files.length + ' episodes'), c.certificate, c.rating && c.rating.toFixed(1) + ' out of 10'].filter(Boolean);
+  const files = [...c.files].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
+  const html = `<div class="sheet"><div class="about">${art(c, '')}<div><h2 id="dt">${esc(c.title)}</h2><p class="dim">${facts.map(esc).join(' · ')}${c.genres.length ? '<br>' + esc(c.genres.join(', ')) : ''}</p>
+    ${c.summary ? `<p>${esc(c.summary)}</p>` : ''}${c.directors.length ? `<p class="dim">Directed by ${esc(c.directors.join(', '))}</p>` : ''}${c.cast.length ? `<p class="dim">With ${esc(c.cast.join(', '))}</p>` : ''}
+    <div class="acts" style="justify-content:flex-start"><button class="main" data-play="${c.key}">Open in Plex</button>${c.tv || !data.folders.canEdit ? '' : `<button data-share="${c.key}" ${c.shared ? '' : 'data-on'} ${working ? 'disabled' : ''}>${working === 'share' ? (c.shared ? 'Stopping' : 'Sharing') : c.shared ? 'Stop sharing' : 'Share'}</button>`}<button data-close>Close</button></div></div></div>
+    ${problem ? `<div class="share"><p class="warn" role="alert">${esc(problem)}</p></div>` : ''}
+    ${c.shared ? `<div class="share"><p class="ok">This movie is in your “Shared with friends” library.</p>
+      <p>Friends you have already invited can watch it now. To invite someone new, do this in Plex:</p>
+      <ol><li>If Plex asks who is watching, pick your own profile (the one with the crown).</li><li>Click <b>Grant Library Access</b>.</li><li>Enter your friend’s email or Plex username.</li><li>Tick only <b>Shared with friends</b>, then send the invite.</li></ol>
+      <div class="invite"><button class="main" data-invite>Invite a friend in Plex</button><label><input type="checkbox" id="autoinvite" ${localStorage.invite === 'off' ? '' : 'checked'}> Open this Plex page whenever I share a movie</label></div></div>` : ''}
+    <div class="list">${files.map(row).join('')}</div></div>`;
+  draw(box, html);
+  if (!box.open) { box.showModal(); box.scrollTop = 0; $('[data-play]').focus({ preventScroll: true }); }
+}
+
+function row(i) {
+  const [cls, text] = STATES[i.status], reachable = i.path && !['unplugged', 'file-offline'].includes(i.status);
+  return `<div class="row"><div class="info">
+    <div class="name">${esc(i.title)}<small>${[i.year, i.drive && 'on ' + i.drive, size(i.size)].filter(Boolean).map(esc).join(' · ')}</small></div>
+    <div class="state ${cls}">${i.status === 'refused' && /\\\.[^\\]*$/.test(i.path) ? 'Plex usually ignores file names that start with a dot. Rename it to add it' : i.away ? `Safe. Its drive is not connected, but the same file is on ${esc(i.drive)}` : i.held ? 'Ready. Goes to Plex once the rest of its folder has arrived' : i.idle ? `Not finished, or left in a temp folder. Nothing new was written for ${count(i.idle, 'day')}` : i.due ? 'Just arrived. Goes to Plex about 2 minutes after the download finishes' : text}${i.spare ? '. Plex also has a working copy' : ''}${i.stale ? `. Plex also has ${i.stale} old ${i.stale > 1 ? 'entries' : 'entry'} for this file` : ''}</div>
+    <div class="path">${esc(i.path || i.plexPath)}</div>
+    ${i.path && i.plexPath && i.path !== i.plexPath ? `<div class="path">Plex expects: ${esc(i.plexPath)}</div>` : ''}
+  </div><div class="acts">${i.canAdd ? `<button data-add="${i.id}">${i.status === 'downloading' ? 'Add anyway' : 'Add to Plex'}</button>` : ''}
+    ${reachable ? `<button data-open="${i.id}">Show in folder</button>` : ''}${copyBtn(i.path || i.plexPath)}</div></div>`;
+}
+
+function render() {
+  if (!data) return;
+  const q = words($('#q').value).split(' ').filter(Boolean);
+  // Other videos on the computer (recordings, extras) only show up when searched for.
+  const hit = data.items.filter(i => q.length ? q.every(w => i.words.includes(w)) : !i.status.startsWith('file'));
+  const all = lib ? cards() : [], found = !q.length ? all : all.filter(c => q.every(w => c.words.includes(w) || c.files.some(i => i.words.includes(w))));
+  const onWall = new Set(found.map(c => c.key)), rest = q.length ? hit.filter(i => !onWall.has(i.plex) && !data.twins.includes(i.plex)) : [];
+  const miss = hit.filter(i => MISSING.includes(i.status)), fresh = hit.filter(i => NEW.includes(i.status));
+  const fix = data.folders.plex.filter(f => !f.exists && !f.done && !f.canForget).length;
+  draw($('#tabs'), [['find', q.length ? 'Results' : 'Library', lib ? found.length + rest.length : hit.length], ['missing', 'Missing in Plex', miss.length], ['new', 'New files', fresh.length], ['folders', 'Folders', fix ? fix + ' to fix' : '']]
+    .map(([k, n, c]) => `<button data-tab="${k}" aria-current="${k === tab}">${n}<span>${c}</span></button>`).join(''));
+  if (st.plex === false) return draw($('#main'), `<div class="list empty"><h2>${esc(NAME)} can’t find Plex on this PC</h2>
+    <p>It works beside Plex Media Server, so both have to be on the same PC, under the same Windows account. If Plex is installed here, open it once and set up a library, then press Check now.</p></div>`);
+  if (tab === 'folders') return folders();
+
+  detail();
+  if (tab === 'find' && lib === undefined) return draw($('#main'), `<div class="list empty">${st.error && !st.last ? 'Your library could not be read. ' + esc(st.error) : 'Loading your library'}</div>`);
+  let list = { find: lib ? rest : hit, missing: miss, new: fresh }[tab], html = '';
+  if (tab === 'find' && st.welcome && st.last && !q.length) html += `<section class="share welcome"><h2>Welcome to ${esc(NAME)}</h2>
+    <p>It found ${count(all.length, 'title')} in Plex and ${count(data.folders.watched.length, 'folder')} to check for new files. Nothing in Plex has been changed.</p>
+    ${choice('auto', picks.auto, 'pick')}${choice('tidy', picks.tidy, 'pick')}
+    <div class="acts"><button class="main" data-start>Start</button><span class="dim">You can change both later under New files.</span></div></section>`;
+  if (tab === 'find' && libError) html += `<p class="note">${esc(libError)} ${lib ? 'This is your library as it was a moment ago.' : 'Posters appear once Plex answers.'}</p>`;
+  if (tab === 'find' && found.length) html += wall(found, q) + (list.length ? '<h2>Other files</h2>' : '');
+  if (tab === 'missing' && list.length) html += `<p class="note">Plex lists these but cannot open them at the location it remembers. Most can be fixed all at once in Folders.</p>`;
+  if (tab === 'new') html += `<div style="margin-bottom:24px">${choice('auto', st.auto, 'choose')}${choice('tidy', st.tidy, 'choose')}</div>`;
+  if (tab === 'new' && !q.length && arrived().length) html += `<h2>Added to Plex</h2><div class="list" style="margin-bottom:24px">${groups(arrived()).sort((a, b) => b.files[0].arrived - a.files[0].arrived).map(g => `<div class="row"><div class="info">
+    <div class="name">${esc(g.name)}<small>${g.many}</small></div><div class="state ok">Confirmed in Plex, ${when(Math.max(...g.files.map(i => i.arrived)))}</div></div>
+    <div class="acts"><button data-card="${g.files[0].plex}">View</button></div></div>`).join('')}</div>${list.length ? '<h2>Waiting</h2>' : ''}`;
+  if (tab !== 'find') {
+    const keys = (tab === 'missing' ? MISSING : NEW).filter(k => list.some(i => i.status === k));
+    if (!keys.includes(filter)) filter = '';
+    if (keys.length > 1) html += `<div class="chips">${['', ...keys].map(k => `<button data-filter="${k}" aria-pressed="${k === filter}">${k ? SHORT[k] : 'All'}<span>${k ? list.filter(i => i.status === k).length : list.length}</span></button>`).join('')}</div>`;
+    if (filter) list = list.filter(i => i.status === filter);
+  }
+  const phrase = q.join(' ');
+  list = [...list].sort((a, b) => (words(b.title).startsWith(phrase) - words(a.title).startsWith(phrase)) || a.title.localeCompare(b.title, undefined, { numeric: true }));
+  if (list.length || !(tab === 'find' && found.length)) html += list.length ? `<div class="list">${list.slice(0, 200).map(row).join('')}</div>` : `<div class="list empty">${
+    q.length ? 'Nothing matches. “Search every drive” looks beyond your watched folders.' : st.busy ? 'Checking your folders' : tab === 'missing' ? 'Nothing is missing. Plex can open everything it lists'
+    : tab === 'new' ? 'Nothing is waiting' : 'Plex has no movies or shows yet. They appear here once a Plex library has some'}</div>`;
+  if (list.length > 200) html += `<p class="note" style="margin-top:12px">Showing the first 200 of ${list.length}. Type a title to narrow it down.</p>`;
+  draw($('#main'), html);
+}
+
+function folders() {
+  const typed = $('#watch')?.value || '', { plex, watched } = data.folders;
+  const broken = plex.filter(f => !f.exists).sort((a, b) => b.count - a.count), good = plex.filter(f => f.exists), extra = watched.filter(w => w.waiting && !plex.some(f => f.need.length && f.now.toLowerCase() === w.path.toLowerCase()));
+  const libs = f => [...new Set(f.libraries)].join(' and ');
+  const { canEdit, libraries } = data.folders, todo = plex.filter(f => f.need.length && !f.away).length, wait = working ? 'disabled' : '';
+  const inside = (path, folder) => (path + '\\').toLowerCase().startsWith(folder.replace(/\\$/, '').toLowerCase() + '\\');
+  const covered = (w, l) => plex.some(f => f.sections.includes(l.id) && inside(w.path, f.path)), checked = f => watched.some(w => inside(f.path, w.path));
+  const off = f => data.items.some(i => i.status === 'unplugged' && inside(i.plexPath, f.path));
+  const files = n => n === 1 ? '1 file' : `${n} files`;
+  let h = '';
+  if (broken.length) {
+    h += `<div class="head"><h2>Folders Plex cannot find</h2>${canEdit && todo ? `<button class="main" data-plex="fix" ${wait}>${working === 'fix' ? 'Fixing' : 'Fix in Plex'}</button>` : ''}</div>
+      <p class="note">${!canEdit ? esc(NAME) + ' could not find Plex’s local key, so add these folders in Plex itself: Manage Library, Edit, Add folders.'
+        : todo ? 'This tells Plex where the folders are now and has it scan them. The old locations stay until Plex has everything.'
+        : broken.every(f => f.canForget) ? 'Plex no longer needs these locations. Removing one does not touch your files.'
+        : broken.some(f => f.now && !f.away) ? 'Plex knows the new locations. Each old one can be removed once Plex has picked up its files.'
+        : 'If a drive is only unplugged, connect it and Plex finds its folder again.'}</p>
+      <div class="list">${broken.map(f => {
+        const asking = confirming === f.path;
+        const text = asking ? `Remove this location from Plex? ${f.lost ? `Plex will also forget ${f.lost === 1 ? '1 old entry' : f.lost + ' old entries'} with no file at that spot. ` : ''}Your video files are not touched.`
+          : f.away && f.need.length ? `Its drive is not connected. The same ${f.count === 1 ? 'file is' : f.count + ' files are'} here, and Plex can use ${f.count === 1 ? 'that' : 'those'} instead`
+          : f.need.length ? `${files(f.count)} ${f.count === 1 ? 'is' : 'are'} here`
+          : f.canForget ? (f.lost ? `Plex has everything that still exists. ${f.lost === 1 ? '1 old entry has' : f.lost + ' old entries have'} no file` : 'Plex has everything from here. The old location can go')
+          : f.done ? `Plex still has to pick up ${files(f.waiting)}`
+          : f.waiting && off(f) ? `Its drive is not connected. Plex has ${files(f.waiting)} again once it is`
+          : f.waiting ? `Waiting for Plex to pick up ${files(f.waiting)} that moved` : 'Its drive may be unplugged, or the folder was deleted';
+        return `<div class="row"><div class="info"><div class="name">${esc(f.now || f.path)}<small>${esc(libs(f))}</small></div>
+          <div class="state ${f.canForget && !asking ? 'ok' : 'warn'}">${text}</div>${f.now ? `<div class="path">Old location: ${esc(f.path)}</div>` : ''}</div>
+          <div class="acts">${asking ? `<button data-plex="forget" data-path="${esc(f.path)}" ${wait}>Remove</button><button data-confirm="">Keep</button>`
+            : canEdit && f.away && f.need.length ? `<button data-plex="fix" data-path="${esc(f.path)}" ${wait}>Use this copy</button>`
+            : canEdit && f.canForget ? `<button data-confirm="${esc(f.path)}">Remove old location</button>` : ''}</div></div>`;
+      }).join('')}</div>`;
+  }
+  if (extra.length) h += `<h2>Folders with videos Plex does not watch</h2><p class="note">Once a folder is in a Plex library, new files in it are added for you.</p>
+    <div class="list">${extra.map(w => {
+      const kinds = [[false, w.waiting - w.waitingTv, 'for movies'], [true, w.waitingTv, 'for TV shows']].filter(k => k[1]);
+      return `<div class="row"><div class="info"><div class="name">${esc(w.path)}<small>${esc(w.drive)}</small></div>
+        <div class="state warn">${kinds.map(k => `${files(k[1])} ${k[2]}`).join(', ')}</div></div>
+        <div class="acts">${canEdit && w.online ? libraries.filter(l => kinds.some(k => k[0] === l.tv) && !covered(w, l)).map(l => `<button data-plex="use" data-path="${esc(w.path)}" data-library="${l.id}" ${wait}>Add to ${esc(l.name)}</button>`).join('') : copyBtn(w.path)}</div></div>`;
+    }).join('')}</div>`;
+  if (good.length) h += `<h2>Working in Plex</h2><div class="list">${good.map(f => `<div class="row"><div class="info"><div class="name">${esc(f.path)}<small>${esc(libs(f))}</small></div>${checked(f) ? '' : `<div class="state dim">${esc(NAME)} does not look for new files here</div>`}</div></div>`).join('')}</div>`;
+  h += `<h2>Folders ${esc(NAME)} checks</h2><p class="note">Checked every five minutes. Removing one here does not touch the folder or Plex.</p>
+    <div class="list">${watched.map(w => `<div class="row"><div class="info"><div class="name">${esc(w.path)}<small>${esc(w.drive)}</small></div>${w.online ? '' : '<div class="state warn">Drive not connected</div>'}</div>
+      <div class="acts"><button data-unwatch="${esc(w.key)}" data-vol="${esc(w.vol)}">Stop checking</button></div></div>`).join('') || '<div class="empty">No folders yet</div>'}</div>
+    <form id="add"><input type="text" id="watch" placeholder="Paste a folder path, such as K:\\Movies" aria-label="Folder path"><button>Check this folder</button></form>`;
+  draw($('#main'), h);
+  $('#watch').value = typed;
+}
+
+$('#q').addEventListener('input', () => { if (tab === 'folders') tab = 'find'; render(); });
+document.addEventListener('submit', async e => { e.preventDefault(); const p = $('#watch').value; if (p && await post('watch', { path: p })) $('#watch').value = ''; });
+$('#detail').addEventListener('close', e => { if (!e.target.open) open = problem = ''; });     // it arrives late, maybe after another card opened
+$('#detail').addEventListener('click', e => { if (e.target.id === 'detail') e.target.close(); });
+document.addEventListener('change', e => {
+  if (e.target.id === 'autoinvite') localStorage.invite = e.target.checked ? 'on' : 'off';
+  if (e.target.id === 'order') { order = localStorage.order = e.target.value; render(); }
+  const { pick, choose } = e.target.dataset, on = e.target.checked;
+  if (pick) picks[pick] = on;
+  if (choose) { st[choose] = on; post(choose, { on }); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#log').hidden && !$('#detail').open && !(e.target.id === 'q' && e.target.value)) logOpen(false);
+});
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset;
+  if ('log' in d) { logOpen($('#log').hidden); if ($('#log').hidden) $('footer button').focus(); }
+  else if (d.tab) { tab = d.tab; filter = ''; render(); scrollTo(0, 0); }
+  else if ('filter' in d) { filter = d.filter; render(); }
+  else if ('kind' in d) { kind = d.kind; render(); }
+  else if (d.card) { open = d.card; problem = ''; detail(); }
+  else if (d.share) {
+    const on = 'on' in d;
+    working = 'share'; problem = ''; detail();
+    const ok = await post('share', { key: d.share, on });
+    working = '';
+    if (ok) data.items.forEach(i => { if (i.plex === d.share) i.shared = on; });     // until the next check confirms it
+    render(); if (tab === 'folders') detail();
+    $('#detail [data-share]')?.focus();
+    if (ok && on && localStorage.invite !== 'off') post('invite');
+  }
+  else if ('start' in d) { if (await post('start', picks)) { st.welcome = false; render(); $('#q').focus(); } }
+  else if ('invite' in d) post('invite');
+  else if (d.play) post('play', { key: d.play });
+  else if ('close' in d) $('#detail').close();
+  else if (d.post) post(d.post);
+  else if (d.open) post('open', { id: d.open });
+  else if (d.add) { b.disabled = true; b.textContent = 'Adding'; $('#main').html = $('#detail').html = ''; post('add', { id: d.add }); }
+  else if ('unwatch' in d) post('unwatch', { vol: d.vol, key: d.unwatch });
+  else if ('confirm' in d) {
+    const back = d.confirm ? '' : confirming;       // focus moves to Keep, and back again
+    confirming = d.confirm; render();
+    $(`#main [data-confirm="${CSS.escape(back)}"]`)?.focus();
+  }
+  else if (d.plex) {
+    working = d.plex; render();
+    const ok = await post('plex/' + d.plex, { path: d.path, library: d.library });
+    working = confirming = ''; render();
+    if (ok) say(d.plex === 'forget' ? 'Removed from Plex' : 'Done. Plex is scanning now');
+  }
+  else if (d.copy) { try { await navigator.clipboard.writeText(d.copy); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy path', 1500); } catch { say('Could not copy. Select the path instead.', true); } }
+});
+document.addEventListener('visibilitychange', poll);
+poll(); setInterval(poll, 2000);
+</script>
+</body>
+</html>

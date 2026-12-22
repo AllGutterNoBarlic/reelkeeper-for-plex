@@ -1,0 +1,42 @@
+name: Bug report
+description: Something doesn't work the way it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Anyone can read this. File paths show your Windows user name and what you watch, so cover up what you'd rather not share.
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+
+  - type: input
+    id: build
+    attributes:
+      label: Build
+      description: It's at the bottom right of the Reelkeeper window.
+      placeholder: Build 12 - 12.22.26-700PM
+    validations:
+      required: true
+
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: Press Win + R, type `winver` and press Enter.
+      placeholder: Windows 11 24H2 (build 26100)
+    validations:
+      required: true
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Problems
+      description: The end of `%LOCALAPPDATA%\Reelkeeper\problems.log`, if that file exists.
+      render: text
+    validations:
+      required: false

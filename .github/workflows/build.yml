@@ -1,0 +1,78 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Test and build
+        shell: powershell
+        run: |
+          # build.ps1 goes on from the number in build.txt, so every run gets its own.
+          Set-Content build.txt ('Build {0}' -f (${{ github.run_number }} - 1))
+          .\build.ps1 -Zip
+
+      # Unzipped and marked as downloaded, like on anyone's PC. There is no Plex here, and it has to open anyway.
+      - name: Open it
+        shell: powershell
+        run: |
+          $try = "$env:RUNNER_TEMP\try"
+          Expand-Archive Reelkeeper.zip $try
+          Get-ChildItem $try -Recurse -File | ForEach-Object { Set-Content $_.FullName -Stream Zone.Identifier "[ZoneTransfer]`r`nZoneId=3" }
+          & "$try\Reelkeeper\Reelkeeper.exe" --port 38999
+          $open = $false
+          for ($i = 0; $i -lt 60 -and -not $open; $i++) {
+              Start-Sleep 1
+              try { $status = Invoke-RestMethod http://127.0.0.1:38999/api/status } catch { continue }
+              $open = $status.error -and (Get-Process Reelkeeper).MainWindowTitle -contains 'Reelkeeper for Plex'
+          }
+          $status | ConvertTo-Json
+          if (-not $open) {
+              Get-Content "$env:LOCALAPPDATA\Reelkeeper\problems.log" -ErrorAction SilentlyContinue
+              throw 'Reelkeeper did not open'
+          }
+          Stop-Process -Name Reelkeeper -Force
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Reelkeeper
+          path: Reelkeeper.zip
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Reelkeeper
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: |
+            Download `Reelkeeper.zip`, unzip it and open `Reelkeeper.exe`. It needs Windows 10 or 11, with Plex Media Server on the same PC.
+
+            It isn't code-signed, so Windows may say it protected your PC: choose **More info**, then **Run anyway**. To check the download, compare `Get-FileHash Reelkeeper.zip` with `SHA256SUMS.txt`.
+        run: |
+          sha256sum Reelkeeper.zip > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" Reelkeeper.zip SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes "$NOTES" --generate-notes

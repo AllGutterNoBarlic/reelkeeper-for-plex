@@ -11,9 +11,9 @@
 Reelkeeper finds your movies and shows wherever they are, tells you what Plex has lost track of, and adds finished downloads to Plex by itself. You only open Plex to watch.
 
 <p align="center">
-  <img src="docs/media/fix.webp" width="780" alt="14 posters are marked “Drive letter changed”. In Folders, Reelkeeper shows that E:\Movies is now F:\Movies. One click on “Fix in Plex” and all 14 are back. Then a new movie arrives and is added to Plex by itself.">
+  <img src="docs/media/fix.webp" width="780" alt="Six movies are marked “Drive letter changed”. In Folders, Reelkeeper shows that E:\Movies is now F:\Movies. One click on “Fix in Plex” and all six are back. Then a new movie arrives and is added to Plex by itself.">
 </p>
-<p align="center"><sub>A made-up library on a pretend PC, with the waiting cut short. The posters were drawn for this page.</sub></p>
+<p align="center"><sub>A made-up library on a pretend PC, with the waiting cut short. The posters are real ones from 1919 to 1928, now in the <a href="docs/posters.md">public domain</a>.</sub></p>
 
 - **Lost movies, found.** Changed drive letter, moved file or unplugged drive: Reelkeeper says which it is, and fixes most of them in one click.
 - **New downloads, added.** They go to Plex when they're finished, and Reelkeeper confirms when Plex has them.
@@ -33,7 +33,7 @@ There's no login and nothing to set up. Reelkeeper finds the Plex on your PC by 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/media/welcome-dark.webp">
-    <img src="docs/media/welcome-light.webp" width="700" alt="The first start: “It found 28 titles in Plex and 3 folders to check for new files. Nothing in Plex has been changed.” Below it are two choices, a Start button and the posters.">
+    <img src="docs/media/welcome-light.webp" width="700" alt="The first start: “It found 11 titles in Plex and 3 folders to check for new files. Nothing in Plex has been changed.” Below it are two choices, a Start button and the posters.">
   </picture>
 </p>
 
@@ -57,7 +57,7 @@ Closing the window leaves Reelkeeper in the notification area, where it keeps ad
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/media/new-dark.webp">
-    <img src="docs/media/new-light.webp" width="700" alt="New files: Charade and 12 episodes of Undersea Kingdom are confirmed in Plex. The Bat has just arrived and goes to Plex in about 2 minutes. Dementia 13 is in a folder Plex does not watch.">
+    <img src="docs/media/new-light.webp" width="700" alt="New files: The Navigator and 15 episodes of The Master Mystery are confirmed in Plex. The Bat has just arrived and goes to Plex in about 2 minutes. The Lost World is in a folder Plex does not watch.">
   </picture>
 </p>
 
@@ -85,7 +85,7 @@ A paused download can look finished after those two or ten minutes, if your down
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/media/share-dark.webp">
-    <img src="docs/media/share-light.webp" width="700" alt="The card of A Trip to the Moon after pressing Share. It is now in the “Shared with friends” library, and four short steps show how to invite a friend in Plex.">
+    <img src="docs/media/share-light.webp" width="700" alt="The card of The General after pressing Share. It is now in the “Shared with friends” library, and four short steps show how to invite a friend in Plex.">
   </picture>
 </p>
 

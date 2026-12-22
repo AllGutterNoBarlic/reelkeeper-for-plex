@@ -26,7 +26,7 @@ You need Windows 10 or 11, with Plex Media Server on the same PC and under the s
 
 1. Get `Reelkeeper.zip` from [Releases](../../releases/latest) and unzip it.
 2. Open `Reelkeeper.exe`. It isn't code-signed, so Windows may say it protected your PC: choose **More info**, then **Run anyway**.
-3. Press **Start**.
+3. Choose what it may do by itself, and press **Start**.
 
 There's no login and nothing to set up. Reelkeeper finds the Plex on your PC by itself, and changes nothing in it until you press **Start**.
 

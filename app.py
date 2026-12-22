@@ -76,12 +76,27 @@ class App:
     def _deep(self):
         def progress(n, drives):
             self.searching = f'Searching {", ".join(drives)}: {n:,} videos found'
+        lost = self.lost()
         try:
             self.catalog.scan(whole_drives=True, progress=progress, drive_done=self.ask)
         except Exception as e:
             log.exception('Search of every drive stopped')
             self.search_error = f'The search stopped early: {e}'
+        if lost:
+            self.catalog.set_setting('looked_for', json.dumps(lost))
         self.searching = None
+
+    def lost(self):
+        """Plex folders that are gone, with files that are nowhere to be found."""
+        return sorted(f['path'] for f in self.data['folders']['plex'] if not f['exists'] and not f['now'] and f['lost'])
+
+    def look_for_lost(self):
+        """A folder that is gone was often just moved, so search every drive for it. Once, unless it comes back in between."""
+        lost, before = self.lost(), json.loads(self.catalog.setting('looked_for', '[]'))
+        if set(lost) - set(before):
+            self.deep()
+        elif lost != before:
+            self.catalog.set_setting('looked_for', json.dumps(lost))
 
     def status(self):
         return {'app': 'reelkeeper', 'name': NAME, 'build': BUILD, 'version': self.version,
@@ -137,6 +152,7 @@ class App:
         self.name_arrivals()
         self.tidy_twins()
         self.follow_plex()
+        self.look_for_lost()
         if problem:
             raise RuntimeError(problem)
 

@@ -712,13 +712,19 @@ class Matcher:
         recorded = {os.path.normcase(p['path']) for p in parts}
         held = {(p['section'], os.path.normcase(p['path'])) for p in parts}
         absent = {os.path.normcase(f['path']) for f in files if not f['online']}
-        moved_roots, fates = collections.defaultdict(collections.Counter), []
+        gone = {l['path'] for l in locations if not os.path.isdir(l['path'])}
+        moved_roots, elsewhere = collections.defaultdict(collections.Counter), collections.defaultdict(collections.Counter)
+        listed, fates = collections.Counter(), []
         for p in parts + self.plex.trash:
             status, path, f = self._locate(p, vols, by_path, by_name, by_title, shares, any_size)
-            if status == 'shifted':
-                for loc in {l['path'] for l in locations}:
-                    if is_under(p['path'], loc):
-                        moved_roots[os.path.normcase(loc)][path[:len(path) - len(p['path'][len(loc):])]] += 1
+            for loc in gone:
+                if is_under(p['path'], loc):
+                    key, inside = os.path.normcase(loc), p['path'][len(loc):]
+                    listed[key] += 1
+                    if status == 'shifted':
+                        moved_roots[key][path[:len(path) - len(inside)]] += 1
+                    elif status == 'moved' and os.path.normcase(path).endswith(os.path.normcase(inside)):
+                        elsewhere[key][path[:len(path) - len(inside)].rstrip('\\')] += 1
             if status != 'ok':
                 safe = bool(path) and status != 'unplugged' and (p['section'], os.path.normcase(path)) in held
                 fates.append((p['path'], 'safe' if safe else 'lost' if status in ('gone', 'othercopy') else 'waiting'))
@@ -742,6 +748,11 @@ class Matcher:
                 if root:
                     f['tv'] = p['type'] == 4
                     self._offer(items[-1], f, root, locations, adds, queue)
+        for key, places in elsewhere.items():   # the folder itself was moved if most of its files are together in another one
+            place, n = places.most_common(1)[0]
+            covered = any(is_under(place, l['path']) and not is_under(l['path'], place) for l in locations)     # Plex finds them there anyway
+            if n * 2 > listed[key] and len(place) > 2 and not covered and not moved_roots[key]:     # never a whole drive
+                moved_roots[key][place] = n
         fine = {i['item'] for i in items if i['status'] == 'ok'}
         for i in items:
             i['spare'] = i['status'] != 'ok' and i.pop('item') in fine
@@ -788,7 +799,7 @@ class Matcher:
             else:
                 right[path] = libraries.get(p['section'], 'the other library')
         return {'items': items, 'queue': queue, 'twins': twins, 'tuck': dict(tuck),
-                'folders': self._folders(locations, roots, vols, known, moved_roots, items, fates),
+                'folders': self._folders(locations, gone, roots, vols, known, moved_roots, items, fates),
                 'drives': [{'label': v['label'], 'mount': v['mount'], 'online': k in vols}
                            for k, v in sorted(known.items(), key=lambda x: x[1]['mount'])]}
 
@@ -925,12 +936,12 @@ class Matcher:
         return ('refused' if hidden or add and add['tries'] >= MAX_TRIES else 'ready'), sections
 
     @staticmethod
-    def _folders(locations, roots, vols, known, moved_roots, items, fates):
+    def _folders(locations, gone, roots, vols, known, moved_roots, items, fates):
         have = {(l['section'], os.path.normcase(l['path'])) for l in locations}
         plex = {}
         for l in locations:
             key = os.path.normcase(l['path'])
-            row = plex.setdefault(key, {'path': l['path'], 'libraries': [], 'exists': os.path.isdir(l['path']),
+            row = plex.setdefault(key, {'path': l['path'], 'libraries': [], 'exists': l['path'] not in gone,
                                         'now': None, 'count': 0, 'done': True, 'sections': [], 'need': []})
             row['libraries'].append(l['name'])
             row['sections'].append(l['section'])

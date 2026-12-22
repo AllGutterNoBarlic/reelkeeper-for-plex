@@ -369,7 +369,7 @@ function folders() {
         : todo ? 'This tells Plex where the folders are now and has it scan them. The old locations stay until Plex has everything.'
         : broken.every(f => f.canForget) ? 'Plex no longer needs these locations. Removing one does not touch your files.'
         : broken.some(f => f.now && !f.away) ? 'Plex knows the new locations. Each old one can be removed once Plex has picked up its files.'
-        : 'If a drive is only unplugged, connect it and Plex finds its folder again.'}</p>
+        : `If a drive is only unplugged, connect it and Plex finds its folder again. If the folder was moved, ${esc(NAME)} looks for it on every drive.`}</p>
       <div class="list">${broken.map(f => {
         const asking = confirming === f.path;
         const text = asking ? `Remove this location from Plex? ${f.lost ? `Plex will also forget ${f.lost === 1 ? '1 old entry' : f.lost + ' old entries'} with no file at that spot. ` : ''}Your video files are not touched.`
@@ -378,7 +378,7 @@ function folders() {
           : f.canForget ? (f.lost ? `Plex has everything that still exists. ${f.lost === 1 ? '1 old entry has' : f.lost + ' old entries have'} no file` : 'Plex has everything from here. The old location can go')
           : f.done ? `Plex still has to pick up ${files(f.waiting)}`
           : f.waiting && off(f) ? `Its drive is not connected. Plex has ${files(f.waiting)} again once it is`
-          : f.waiting ? `Waiting for Plex to pick up ${files(f.waiting)} that moved` : 'Its drive may be unplugged, or the folder was deleted';
+          : f.waiting ? `Waiting for Plex to pick up ${files(f.waiting)} that moved` : 'Not found yet. Its drive may be unplugged, or the folder was deleted';
         return `<div class="row"><div class="info"><div class="name">${esc(f.now || f.path)}<small>${esc(libs(f))}</small></div>
           <div class="state ${f.canForget && !asking ? 'ok' : 'warn'}">${text}</div>${f.now ? `<div class="path">Old location: ${esc(f.path)}</div>` : ''}</div>
           <div class="acts">${asking ? `<button data-plex="forget" data-path="${esc(f.path)}" ${wait}>Remove</button><button data-confirm="">Keep</button>`

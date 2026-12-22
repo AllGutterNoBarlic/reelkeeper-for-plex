@@ -121,7 +121,7 @@ A movie can only be shared if it has a folder of its own, named after it.
 ## Troubleshooting
 
 - **It can't find Plex.** Plex Media Server has to be on this PC, under the same Windows account. A Plex on a NAS, a Mac or another computer isn't supported.
-- **A movie says "Not found".** Connect the drive it was on, or press **Search every drive**. Reelkeeper only knows a drive's files if it was connected during a check.
+- **A movie says "Not found".** Connect the drive it was on, or press **Search every drive**. If a whole Plex folder is gone, Reelkeeper starts that search by itself.
 - **Files on a network folder aren't added.** They show up if Plex has them, but Reelkeeper doesn't look for new files there.
 - **It opens in your browser instead of a window.** Your PC doesn't have Microsoft's [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), which Windows 11 and most Windows 10 PCs do. Everything still works.
 - **Your antivirus blocks it.** New programs without a code signature are sometimes flagged by mistake. Check your download against `SHA256SUMS.txt` on the release page with `Get-FileHash Reelkeeper.zip`.

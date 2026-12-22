@@ -18,6 +18,7 @@ import core
 from core import Catalog, Matcher, Plex, PlexApi, parse_name
 import app
 import branding
+import window
 from app import App, Handler, Server
 
 OLD = time.time() - 3600
@@ -65,6 +66,18 @@ class Look(unittest.TestCase):
                     self.assertNotIn(name, text)
 
 
+class Window(unittest.TestCase):
+    def test_opens_inside_every_screen(self):
+        for name, area, dpi, want in (('large', (0, 0, 1920, 1040), 96, (400, 130, 1120, 780)),
+                                      ('small', (0, 0, 1024, 720), 96, (0, 0, 1024, 720)),
+                                      ('laptop at 150%', (0, 0, 1920, 1008), 144, (80, 0, 1120, 672)),
+                                      ('taskbar on the left', (60, 0, 1366, 768), 96, (153, 0, 1120, 768))):
+            with self.subTest(name), mock.patch.object(window, 'user32') as u:
+                u.SystemParametersInfoW.side_effect = lambda a, b, out, c: out.__setitem__(slice(4), area)
+                u.GetDpiForSystem.return_value = dpi
+                self.assertEqual(window._middle(1120, 780), dict(zip(('x', 'y', 'width', 'height'), want)))
+
+
 class Flow(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -97,6 +110,8 @@ class Flow(unittest.TestCase):
         self.plex.scan = lambda s, d: self.scans.append((s, d))
         self.cat.set_setting('setup', '1')
         self.app = App(self.cat, self.plex, self.fake_api())
+        self.searches = []
+        self.app.deep = lambda: self.searches.append(1)     # would search the real drive that holds the temp folder
 
     def fake_api(self):
         """A pretend Plex server that keeps its folders in the pretend database."""
@@ -211,6 +226,55 @@ class Flow(unittest.TestCase):
         self.app.change_folders('forget', {'path': 'Q:\\M'})
         self.assertEqual((self.locations(1), self.locations(2)), (sorted([self.tmp, self.new]), [self.new]))
         self.assertEqual(len(json.loads(self.cat.setting('folder_changes'))), 4)
+
+    def test_moved_folder_is_looked_for_once_and_fixed(self):
+        self.vols.pop('real')
+        old, new = self.vols['volB']['mount'] + 'Movies', self.vols['volA']['mount'] + r'odd place\Films'
+        self.ready('Aaa', 'Bbb', 'Ccc')
+        for n in ('Aaa', 'Bbb', 'Ccc'):
+            self.in_plex(rf'{old}\{n}\{n}.2001.mkv', n, 2001)
+        self.cycle()
+        self.assertEqual(self.searches, [])
+        os.makedirs(os.path.dirname(new))
+        os.rename(old, new)
+        self.assertEqual({i['status'] for i in self.cycle().values()}, {'gone'})
+        self.assertEqual(self.searches, [1])
+        self.app._deep()
+        self.cycle()
+        row = self.app.data['folders']['plex'][0]
+        self.assertEqual((row['now'], row['count'], row['need'], row['canForget']), (new, 3, [1], False))
+        self.app.change_folders('fix', {})
+        self.assertEqual(self.locations(1), sorted([old, new]))
+        shutil.rmtree(new)      # and now it is really gone
+        self.cycle()
+        self.app._deep()
+        self.searches.clear()
+        self.cycle()
+        self.assertEqual(self.searches, [], 'searched for the same folder again')
+
+    def test_a_few_stray_files_are_not_a_moved_folder(self):
+        self.vols.pop('real')
+        self.ready()
+        shutil.rmtree(self.vols['volB']['mount'] + 'Movies', True)
+        for n in ('Aaa', 'Bbb', 'Ccc'):
+            self.in_plex(rf'{self.vols["volB"]["mount"]}Movies\{n}.2001.mkv', n, 2001)
+        self.file('volA', r'Downloads\Aaa.2001.mkv')
+        self.app._deep()
+        self.assertEqual(sorted(i['status'] for i in self.cycle().values()), ['gone', 'gone', 'moved'])
+        self.assertIsNone(self.app.data['folders']['plex'][0]['now'])
+
+    def test_folder_moved_into_another_plex_folder(self):
+        self.ready('Aaa')
+        film = self.file('volB', r'Movies\Old films\Film.2001.mkv')
+        self.location(1, 'Q:\\Films')
+        self.in_plex(r'Q:\Films\Film.2001.mkv', 'Film', 2001)
+        self.cycle()
+        row = next(f for f in self.app.data['folders']['plex'] if f['path'] == 'Q:\\Films')
+        self.assertEqual((row['now'], row['need'], row['canForget']), (None, [], False), 'Plex has a folder around it')
+        self.in_plex(film, 'Film', 2001)        # Plex picked it up
+        self.cycle()
+        row = next(f for f in self.app.data['folders']['plex'] if f['path'] == 'Q:\\Films')
+        self.assertEqual((row['need'], row['canForget']), ([], True))
 
     def test_folders_put_back_if_plex_misbehaves(self):
         self.shifted()

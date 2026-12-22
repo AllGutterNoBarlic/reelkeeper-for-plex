@@ -134,6 +134,24 @@ def _trim(cache, limit=60 * 2**20):
         shutil.rmtree(cache, ignore_errors=True)
 
 
+def _dark():
+    """True if Windows shows apps in dark colors, which the page follows too."""
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize') as k:
+            return not winreg.QueryValueEx(k, 'AppsUseLightTheme')[0]
+    except OSError:
+        return False
+
+
+def _middle(width, height):
+    """In the middle of the main screen, and no larger than what the taskbar leaves free. A small laptop would lose the bottom."""
+    area = (ctypes.c_long * 4)()
+    user32.SystemParametersInfoW(0x30, 0, area, 0)      # SPI_GETWORKAREA
+    left, top, right, bottom = (v * 96 // user32.GetDpiForSystem() for v in area)
+    width, height = min(width, right - left), min(height, bottom - top)
+    return {'x': (left + right - width) // 2, 'y': (top + bottom - height) // 2, 'width': width, 'height': height}
+
+
 def view(url, data):
     """The window itself. Returns when it is closed."""
     import webview
@@ -146,8 +164,8 @@ def view(url, data):
                  'maximized': bool(old['maximized'])}
     except (OSError, ValueError, KeyError, TypeError):
         pass
-    win = webview.create_window(TITLE, url, min_size=(440, 480), background_color='#191a1c',
-                                text_select=True, **place)
+    win = webview.create_window(TITLE, url, min_size=(440, 480), background_color='#161718' if _dark() else '#f5f5f4',
+                                text_select=True, maximized=place['maximized'], **_middle(place['width'], place['height']))
 
     def closing():
         try:

@@ -96,6 +96,14 @@ def named_after(folder, title):
     return norm_title(title) in {''.join(words[a:b]) for a in range(len(words)) for b in range(a + 1, len(words) + 1)} - {''}
 
 
+def shelf_of(path, title):
+    """The folder a movie or show was put in, above the folders that are only its own."""
+    folder = os.path.dirname(path)
+    while SEASON_DIR.search(os.path.basename(folder)) or named_after(folder, title):
+        folder = os.path.dirname(folder)
+    return folder
+
+
 def own_folder(files, taken):
     """The folder that holds one movie and nothing else, so sharing it shares only that movie."""
     problem = 'The file for this movie is not reachable right now.'
@@ -712,19 +720,10 @@ class Matcher:
         recorded = {os.path.normcase(p['path']) for p in parts}
         held = {(p['section'], os.path.normcase(p['path'])) for p in parts}
         absent = {os.path.normcase(f['path']) for f in files if not f['online']}
-        gone = {l['path'] for l in locations if not os.path.isdir(l['path'])}
-        moved_roots, elsewhere = collections.defaultdict(collections.Counter), collections.defaultdict(collections.Counter)
-        listed, fates = collections.Counter(), []
+        spots, fates = [], []
         for p in parts + self.plex.trash:
             status, path, f = self._locate(p, vols, by_path, by_name, by_title, shares, any_size)
-            for loc in gone:
-                if is_under(p['path'], loc):
-                    key, inside = os.path.normcase(loc), p['path'][len(loc):]
-                    listed[key] += 1
-                    if status == 'shifted':
-                        moved_roots[key][path[:len(path) - len(inside)]] += 1
-                    elif status == 'moved' and os.path.normcase(path).endswith(os.path.normcase(inside)):
-                        elsewhere[key][path[:len(path) - len(inside)].rstrip('\\')] += 1
+            spots.append((p, status, path, f))
             if status != 'ok':
                 safe = bool(path) and status != 'unplugged' and (p['section'], os.path.normcase(path)) in held
                 fates.append((p['path'], 'safe' if safe else 'lost' if status in ('gone', 'othercopy') else 'waiting'))
@@ -748,11 +747,6 @@ class Matcher:
                 if root:
                     f['tv'] = p['type'] == 4
                     self._offer(items[-1], f, root, locations, adds, queue)
-        for key, places in elsewhere.items():   # the folder itself was moved if most of its files are together in another one
-            place, n = places.most_common(1)[0]
-            covered = any(is_under(place, l['path']) and not is_under(l['path'], place) for l in locations)     # Plex finds them there anyway
-            if n * 2 > listed[key] and len(place) > 2 and not covered and not moved_roots[key]:     # never a whole drive
-                moved_roots[key][place] = n
         fine = {i['item'] for i in items if i['status'] == 'ok'}
         for i in items:
             i['spare'] = i['status'] != 'ok' and i.pop('item') in fine
@@ -799,7 +793,7 @@ class Matcher:
             else:
                 right[path] = libraries.get(p['section'], 'the other library')
         return {'items': items, 'queue': queue, 'twins': twins, 'tuck': dict(tuck),
-                'folders': self._folders(locations, gone, roots, vols, known, moved_roots, items, fates),
+                'folders': self._folders(locations, roots, vols, known, self._moves(spots, locations, vols, absent), items, fates),
                 'drives': [{'label': v['label'], 'mount': v['mount'], 'online': k in vols}
                            for k, v in sorted(known.items(), key=lambda x: x[1]['mount'])]}
 
@@ -936,19 +930,88 @@ class Matcher:
         return ('refused' if hidden or add and add['tries'] >= MAX_TRIES else 'ready'), sections
 
     @staticmethod
-    def _folders(locations, gone, roots, vols, known, moved_roots, items, fates):
+    def _moves(spots, locations, vols, absent):
+        """Follow the files that are no longer where Plex looks for them. Returns
+        gone: Plex folders that do not exist, or whose files are all in another folder now: {folder: (new folder, files) or None}
+        nowhere: Plex folders with files that are nowhere to be found
+        strays: (folder, shelf, file, is it TV) for files that were found again"""
+        places = {os.path.normcase(l['path']): l['path'] for l in locations}
+        kept, listed, unknown = set(), collections.Counter(), collections.Counter()
+        homes, strays = collections.defaultdict(collections.Counter), []
+        for p, status, path, f in spots:
+            mine = sorted((k for k in places if not (status == 'ok' and k in kept) and is_under(p['path'], k)), key=len)
+            if status == 'ok':
+                kept.update(mine)
+                continue
+            listed.update(mine)
+            if status not in ('shifted', 'moved'):
+                unknown.update(() if f else mine)
+                continue
+            home = shelf = shelf_of(path, p['show'] or p['title'])
+            for k in mine:      # the innermost folder last
+                inside = p['path'][len(places[k].rstrip('\\')):]
+                same = path[:len(path) - len(inside)] if os.path.normcase(path).endswith(os.path.normcase(inside)) else shelf
+                home = same if status == 'shifted' else min(same, shelf, key=len)       # a movie's own folder is not a new home
+                home += '\\' if home.endswith(':') else ''
+                homes[k][status == 'shifted', home] += 1
+            if os.path.normcase(p['path']) not in absent:       # otherwise a copy of what is only unplugged
+                strays.append((home, shelf, path, p['type'] == 4))
+        gone, nowhere = {}, set()
+        for k in places.keys() - kept:
+            missing, own = not os.path.isdir(places[k]), {l['section'] for l in locations if os.path.normcase(l['path']) == k}
+            (letter, home), n = max(homes[k].items(), key=lambda h: (h[0][0], h[1]), default=((False, ''), 0))
+            others = [l for l in locations if l['section'] not in own or os.path.normcase(l['path']) != os.path.normcase(home)]
+            around = [l for l in others if is_under(home, l['path'])]
+            # A folder of another library in there would get mixed up with this one, unless the old place held it as well.
+            old, new = places[k].rstrip('\\'), home.rstrip('\\')
+            mixed = [l for l in others if is_under(l['path'], home) and os.path.normcase(l['path']) != k
+                     and os.path.normcase(old + l['path'][len(new):]) not in places]
+            if missing and letter:      # the same path under another letter is proof enough, unless Plex finds it there anyway
+                moved = not mixed and not any(l['section'] in own for l in around)
+            else:       # most of its files have to be together, and not just somewhere on a drive
+                moved = n * 2 > listed[k] and not mixed and not around and not any(is_under(v['mount'], home) for v in vols.values())
+            if missing or moved:
+                gone[k] = (home, n) if moved else None
+            if unknown[k] * 2 > listed[k]:
+                nowhere.add(k)
+        return gone, nowhere, strays
+
+    def _offers(self, items, strays, locations, vols, fixed):
+        """Folders to add to Plex, with how many files they hold. Never a whole drive, nor a folder that is, holds
+        or is inside one that Plex has: that may belong to another library, which would then get mixed up."""
+        new = [(i['root'], shelf_of(i['path'], i['title']), i['path'], i['tv']) for i in items if i['status'] == 'unwatched']
+        plex = [l['path'] for l in locations]
+        taken, rows, seen, free = plex + [v['mount'] for v in vols.values()], {}, set(), {}
+        for n, (home, shelf, path, tv) in enumerate(new + strays):
+            key = os.path.normcase(path)
+            if key in seen or any(is_under(path, f) for f in plex + fixed):
+                continue
+            seen.add(key)
+            while True:     # the largest folder that will do
+                if home not in free:
+                    free[home] = not any(is_under(t, home) for t in taken)
+                if free[home] or len(home) >= len(shelf):
+                    break
+                home = os.path.join(home, path[len(home):].strip('\\').split('\\')[0])
+            if free[home]:
+                row = rows.setdefault(os.path.normcase(home), {'path': home, 'drive': self._label(home, vols), 'movies': 0, 'tv': 0, 'lost': 0})
+                row['tv' if tv else 'movies'] += 1
+                row['lost'] += n >= len(new)
+        return list(rows.values())
+
+    def _folders(self, locations, roots, vols, known, moves, items, fates):
+        gone, nowhere, strays = moves
         have = {(l['section'], os.path.normcase(l['path'])) for l in locations}
         plex = {}
         for l in locations:
             key = os.path.normcase(l['path'])
-            row = plex.setdefault(key, {'path': l['path'], 'libraries': [], 'exists': l['path'] not in gone,
+            row = plex.setdefault(key, {'path': l['path'], 'libraries': [], 'exists': key not in gone, 'nowhere': key in nowhere,
                                         'now': None, 'count': 0, 'done': True, 'sections': [], 'need': []})
             row['libraries'].append(l['name'])
             row['sections'].append(l['section'])
             if not row['exists']:
-                best = moved_roots[key].most_common(1)
-                if best:
-                    row['now'], row['count'] = best[0]
+                if gone[key]:
+                    row['now'], row['count'] = gone[key]
                     if (l['section'], os.path.normcase(row['now'])) not in have:
                         row['need'].append(l['section'])
                         row['done'] = False
@@ -962,13 +1025,9 @@ class Matcher:
             # unaccounted for, it could simply be a drive that is unplugged.
             row['canForget'] = (not row['exists'] and not here['waiting'] and
                                 (row['done'] or (not row['now'] and not here['lost'])))
-        waiting = collections.Counter(i['root'] for i in items if i['status'] == 'unwatched')
-        tv = collections.Counter(i['root'] for i in items if i['status'] == 'unwatched' and i['tv'])
         watched = [{'vol': r['vol'], 'key': r['key'], 'online': r['vol'] in vols,
                     'path': (vols if r['vol'] in vols else known)[r['vol']]['mount'] + r['rel'],
                     'drive': known[r['vol']]['label']} for r in roots if r['vol'] in known]
-        for w in watched:
-            w['waiting'] = waiting[w['path']]
-            w['waitingTv'] = tv[w['path']]
+        offers = self._offers(items, strays, locations, vols, [r['now'] for r in plex.values() if r['need']])
         libraries = {l['section']: {'id': l['section'], 'name': l['name'], 'tv': l['type'] == 2} for l in locations}
-        return {'plex': list(plex.values()), 'watched': watched, 'libraries': list(libraries.values())}
+        return {'plex': list(plex.values()), 'watched': watched, 'offers': offers, 'libraries': list(libraries.values())}

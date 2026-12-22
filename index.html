@@ -317,7 +317,7 @@ function render() {
   const all = lib ? cards() : [], found = !q.length ? all : all.filter(c => q.every(w => c.words.includes(w) || c.files.some(i => i.words.includes(w))));
   const onWall = new Set(found.map(c => c.key)), rest = q.length ? hit.filter(i => !onWall.has(i.plex) && !data.twins.includes(i.plex)) : [];
   const miss = hit.filter(i => MISSING.includes(i.status)), fresh = hit.filter(i => NEW.includes(i.status));
-  const fix = data.folders.plex.filter(f => !f.exists && !f.done && !f.canForget).length;
+  const fix = data.folders.plex.filter(f => !f.exists && !f.done && !f.canForget).length + data.folders.offers.filter(f => f.lost).length;
   draw($('#tabs'), [['find', q.length ? 'Results' : 'Library', lib ? found.length + rest.length : hit.length], ['missing', 'Missing in Plex', miss.length], ['new', 'New files', fresh.length], ['folders', 'Folders', fix ? fix + ' to fix' : '']]
     .map(([k, n, c]) => `<button data-tab="${k}" aria-current="${k === tab}">${n}<span>${c}</span></button>`).join(''));
   if (st.plex === false) return draw($('#main'), `<div class="list empty"><h2>${esc(NAME)} can’t find Plex on this PC</h2>
@@ -354,12 +354,12 @@ function render() {
 }
 
 function folders() {
-  const typed = $('#watch')?.value || '', { plex, watched } = data.folders;
-  const broken = plex.filter(f => !f.exists).sort((a, b) => b.count - a.count), good = plex.filter(f => f.exists), extra = watched.filter(w => w.waiting && !plex.some(f => f.need.length && f.now.toLowerCase() === w.path.toLowerCase()));
+  const typed = $('#watch')?.value || '', { plex, watched, offers } = data.folders;
+  const broken = plex.filter(f => !f.exists).sort((a, b) => b.count - a.count), good = plex.filter(f => f.exists);
   const libs = f => [...new Set(f.libraries)].join(' and ');
   const { canEdit, libraries } = data.folders, todo = plex.filter(f => f.need.length && !f.away).length, wait = working ? 'disabled' : '';
   const inside = (path, folder) => (path + '\\').toLowerCase().startsWith(folder.replace(/\\$/, '').toLowerCase() + '\\');
-  const covered = (w, l) => plex.some(f => f.sections.includes(l.id) && inside(w.path, f.path)), checked = f => watched.some(w => inside(f.path, w.path));
+  const checked = f => watched.some(w => inside(f.path, w.path));
   const off = f => data.items.some(i => i.status === 'unplugged' && inside(i.plexPath, f.path));
   const files = n => n === 1 ? '1 file' : `${n} files`;
   let h = '';
@@ -369,7 +369,7 @@ function folders() {
         : todo ? 'This tells Plex where the folders are now and has it scan them. The old locations stay until Plex has everything.'
         : broken.every(f => f.canForget) ? 'Plex no longer needs these locations. Removing one does not touch your files.'
         : broken.some(f => f.now && !f.away) ? 'Plex knows the new locations. Each old one can be removed once Plex has picked up its files.'
-        : `If a drive is only unplugged, connect it and Plex finds its folder again. If the folder was moved, ${esc(NAME)} looks for it on every drive.`}</p>
+        : 'If a drive is only unplugged, connect it and Plex finds its folder again. If the folder was moved, “Search every drive” finds it.'}</p>
       <div class="list">${broken.map(f => {
         const asking = confirming === f.path;
         const text = asking ? `Remove this location from Plex? ${f.lost ? `Plex will also forget ${f.lost === 1 ? '1 old entry' : f.lost + ' old entries'} with no file at that spot. ` : ''}Your video files are not touched.`
@@ -386,12 +386,12 @@ function folders() {
             : canEdit && f.canForget ? `<button data-confirm="${esc(f.path)}">Remove old location</button>` : ''}</div></div>`;
       }).join('')}</div>`;
   }
-  if (extra.length) h += `<h2>Folders with videos Plex does not watch</h2><p class="note">Once a folder is in a Plex library, new files in it are added for you.</p>
-    <div class="list">${extra.map(w => {
-      const kinds = [[false, w.waiting - w.waitingTv, 'for movies'], [true, w.waitingTv, 'for TV shows']].filter(k => k[1]);
-      return `<div class="row"><div class="info"><div class="name">${esc(w.path)}<small>${esc(w.drive)}</small></div>
+  if (offers.length) h += `<h2>Folders with videos Plex does not watch</h2><p class="note">Once a folder is in a Plex library, new files in it are added for you.</p>
+    <div class="list">${offers.map(f => {
+      const kinds = [[false, f.movies, 'for movies'], [true, f.tv, 'for TV shows']].filter(k => k[1]);
+      return `<div class="row"><div class="info"><div class="name">${esc(f.path)}<small>${esc(f.drive)}</small></div>
         <div class="state warn">${kinds.map(k => `${files(k[1])} ${k[2]}`).join(', ')}</div></div>
-        <div class="acts">${canEdit && w.online ? libraries.filter(l => kinds.some(k => k[0] === l.tv) && !covered(w, l)).map(l => `<button data-plex="use" data-path="${esc(w.path)}" data-library="${l.id}" ${wait}>Add to ${esc(l.name)}</button>`).join('') : copyBtn(w.path)}</div></div>`;
+        <div class="acts">${canEdit ? libraries.filter(l => kinds.some(k => k[0] === l.tv)).map(l => `<button data-plex="use" data-path="${esc(f.path)}" data-library="${l.id}" ${wait}>Add to ${esc(l.name)}</button>`).join('') : copyBtn(f.path)}</div></div>`;
     }).join('')}</div>`;
   if (good.length) h += `<h2>Working in Plex</h2><div class="list">${good.map(f => `<div class="row"><div class="info"><div class="name">${esc(f.path)}<small>${esc(libs(f))}</small></div>${checked(f) ? '' : `<div class="state dim">${esc(NAME)} does not look for new files here</div>`}</div></div>`).join('')}</div>`;
   h += `<h2>Folders ${esc(NAME)} checks</h2><p class="note">Checked every five minutes. Removing one here does not touch the folder or Plex.</p>

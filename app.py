@@ -38,7 +38,7 @@ class App:
         self.scanning = None    # names of libraries Plex is scanning after a folder change
         self.lock, self.wake = threading.Lock(), threading.Event()
         self.wanted = set()     # files the user asked to add by hand
-        self.data = {'items': [], 'folders': {'plex': [], 'watched': []}, 'drives': []}
+        self.data = {'items': [], 'folders': {'plex': [], 'watched': [], 'offers': []}, 'drives': []}
         self.paths, self.version = {}, 0
         self.arrivals = json.loads(catalog.setting('arrivals', '{}'))   # path: when Plex was first seen to have it
         self.tuck = {}          # titles Plex filed in the wrong library, by (library, type)
@@ -83,20 +83,17 @@ class App:
             log.exception('Search of every drive stopped')
             self.search_error = f'The search stopped early: {e}'
         if lost:
-            self.catalog.set_setting('looked_for', json.dumps(lost))
+            self.catalog.set_setting('looked_for', json.dumps(sorted(set(lost + json.loads(self.catalog.setting('looked_for', '[]'))))))
         self.searching = None
 
     def lost(self):
-        """Plex folders that are gone, with files that are nowhere to be found."""
-        return sorted(f['path'] for f in self.data['folders']['plex'] if not f['exists'] and not f['now'] and f['lost'])
+        """Plex folders with files that are nowhere to be found."""
+        return [f['path'] for f in self.data['folders']['plex'] if f['nowhere']]
 
     def look_for_lost(self):
-        """A folder that is gone was often just moved, so search every drive for it. Once, unless it comes back in between."""
-        lost, before = self.lost(), json.loads(self.catalog.setting('looked_for', '[]'))
-        if set(lost) - set(before):
+        """They may just have been moved, so search every drive. Once for each folder, as it could also be a network drive that is off."""
+        if set(self.lost()) - set(json.loads(self.catalog.setting('looked_for', '[]'))):
             self.deep()
-        elif lost != before:
-            self.catalog.set_setting('looked_for', json.dumps(lost))
 
     def status(self):
         return {'app': 'reelkeeper', 'name': NAME, 'build': BUILD, 'version': self.version,
@@ -191,9 +188,8 @@ class App:
                     if f['path'] == body['path'] if body.get('path') else not f['away']:
                         jobs += [(s, [f['now']], []) for s in f['need']]
             elif action == 'use':
-                known = {os.path.normcase(w['path']) for w in folders['watched']}
-                if os.path.normcase(str(body['path'])) not in known:
-                    raise ValueError(f'{NAME} is not checking that folder.')
+                if str(body['path']) not in [f['path'] for f in folders['offers']]:
+                    raise ValueError('Nothing in that folder is waiting for Plex any more.')
                 jobs.append((int(body['library']), [str(body['path'])], []))
             else:
                 old = next((f for f in folders['plex'] if f['path'] == body['path']), None)

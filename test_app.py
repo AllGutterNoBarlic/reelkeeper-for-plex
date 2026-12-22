@@ -203,8 +203,10 @@ class Flow(unittest.TestCase):
         """Plex watches Q:\\M in both libraries, but the folder is really on drive B."""
         self.watch('volB', 'M')
         self.new = self.vols['volB']['mount'] + 'M'
+        self.other = os.path.join(self.tmp, 'other')
+        os.makedirs(self.other)
         self.location(1, 'Q:\\M')
-        self.location(1, self.tmp)
+        self.location(1, self.other)
         self.location(2, 'Q:\\M')
         self.film = self.file('volB', r'M\Film.2001.mkv')
         self.in_plex(r'Q:\M\Film.2001.mkv', 'Film', 2001)
@@ -215,7 +217,7 @@ class Flow(unittest.TestCase):
     def test_fix_then_remove_old_location(self):
         self.shifted()
         self.app.change_folders('fix', {})
-        self.assertEqual(self.locations(1), sorted(['Q:\\M', self.tmp, self.new]))
+        self.assertEqual(self.locations(1), sorted(['Q:\\M', self.other, self.new]))
         self.assertEqual(self.locations(2), sorted(['Q:\\M', self.new]))
         self.assertEqual([q['path'] for m, p, q in self.requests if p.endswith('/refresh')], [[self.new]] * 2)
         self.assertFalse([1 for r in self.requests if 'secret' in str(r)], 'the key must not be in addresses')
@@ -224,44 +226,151 @@ class Flow(unittest.TestCase):
             self.app.change_folders('forget', {'path': 'Q:\\M'})
         self.in_plex(self.film, 'Film', 2001)       # Plex picked it up
         self.app.change_folders('forget', {'path': 'Q:\\M'})
-        self.assertEqual((self.locations(1), self.locations(2)), (sorted([self.tmp, self.new]), [self.new]))
+        self.assertEqual((self.locations(1), self.locations(2)), (sorted([self.other, self.new]), [self.new]))
         self.assertEqual(len(json.loads(self.cat.setting('folder_changes'))), 4)
 
-    def test_moved_folder_is_looked_for_once_and_fixed(self):
+    def movies(self, *names):
+        """Plex lists these from drive B, and they are there."""
         self.vols.pop('real')
-        old, new = self.vols['volB']['mount'] + 'Movies', self.vols['volA']['mount'] + r'odd place\Films'
-        self.ready('Aaa', 'Bbb', 'Ccc')
-        for n in ('Aaa', 'Bbb', 'Ccc'):
-            self.in_plex(rf'{old}\{n}\{n}.2001.mkv', n, 2001)
+        self.ready(*names)
+        self.movies_at = self.vols['volB']['mount'] + 'Movies'
+        for n in names:
+            self.in_plex(rf'{self.movies_at}\{n}\{n}.2001.mkv', n, 2001)
+        self.assertEqual({i['status'] for i in self.cycle().values()}, {'ok'})
+
+    def move(self, to, *names, vol='volA'):
+        to = self.vols[vol]['mount'] + (to or self.movies_at[3:])      # nothing given: the same folder on that drive
+        os.makedirs(to, exist_ok=True)
+        for n in names:
+            os.rename(rf'{self.movies_at}\{n}', rf'{to}\{n}')
         self.cycle()
+        return to
+
+    def old_movies(self):
+        return next(f for f in self.app.data['folders']['plex'] if f['path'] == self.movies_at)
+
+    def offers(self):
+        """What the Folders tab offers: folders to fix, and folders with videos to add."""
+        self.cycle()
+        d = self.app.data['folders']
+        return ([(f['now'], f['count']) for f in d['plex'] if not f['exists'] and f['need']],
+                [(f['path'], f['movies'], f['tv']) for f in d['offers']])
+
+    def test_moved_folder_is_looked_for_once_and_fixed(self):
+        self.movies('Aaa', 'Bbb', 'Ccc')
         self.assertEqual(self.searches, [])
-        os.makedirs(os.path.dirname(new))
-        os.rename(old, new)
+        new = self.move(r'odd place\Films', 'Aaa', 'Bbb', 'Ccc')
+        os.rmdir(self.movies_at)
         self.assertEqual({i['status'] for i in self.cycle().values()}, {'gone'})
-        self.assertEqual(self.searches, [1])
-        self.app._deep()
-        self.cycle()
-        row = self.app.data['folders']['plex'][0]
-        self.assertEqual((row['now'], row['count'], row['need'], row['canForget']), (new, 3, [1], False))
-        self.app.change_folders('fix', {})
-        self.assertEqual(self.locations(1), sorted([old, new]))
-        shutil.rmtree(new)      # and now it is really gone
-        self.cycle()
+        self.assertTrue(self.searches)
         self.app._deep()
         self.searches.clear()
+        self.assertEqual(self.offers(), ([(new, 3)], []))
+        self.assertFalse(self.old_movies()['canForget'])
+        self.app.change_folders('fix', {})
+        self.assertEqual(self.locations(1), sorted([self.movies_at, new]))
+        self.assertEqual(self.offers(), ([], []))
+        for n in ('Aaa', 'Bbb', 'Ccc'):         # Plex picked them up
+            self.in_plex(rf'{new}\{n}\{n}.2001.mkv', n, 2001)
         self.cycle()
+        self.assertTrue(self.old_movies()['canForget'])
+        shutil.rmtree(new)      # and now they are really gone
+        self.offers()
+        self.app._deep()
+        self.searches.clear()
+        self.offers()
         self.assertEqual(self.searches, [], 'searched for the same folder again')
 
-    def test_a_few_stray_files_are_not_a_moved_folder(self):
+    def test_old_folder_left_behind_empty(self):
+        self.movies('Aaa', 'Bbb')
+        new = self.move('', 'Aaa', 'Bbb')
+        self.assertTrue(os.path.isdir(self.movies_at))
+        self.assertEqual((self.offers(), self.searches), (([(new, 2)], []), []), 'the same folder on another drive needs no search')
+        self.app.change_folders('fix', {})
+        for n in ('Aaa', 'Bbb'):
+            self.in_plex(rf'{new}\{n}\{n}.2001.mkv', n, 2001)
+        self.assertEqual(self.offers(), ([], []))
+        self.assertTrue(self.old_movies()['canForget'])
+        self.file('volB', r'Movies\Aaa\Aaa.2001.mkv')       # used again
+        self.cycle()
+        self.assertTrue(self.old_movies()['exists'])
+
+    def test_only_some_were_moved(self):
+        self.movies('Aaa', 'Bbb', 'Ccc')
+        new = self.move('Films', 'Aaa')
+        self.assertEqual((self.offers(), self.searches), (([], []), []))
+        self.app._deep()
+        self.assertEqual(self.offers(), ([], [(new, 1, 0)]))
+        self.app.change_folders('use', {'path': new, 'library': 1})
+        self.assertEqual(self.locations(1), sorted([self.movies_at, new]))
+        self.assertEqual(self.offers(), ([], []))
+
+    def test_split_over_two_drives(self):
+        self.movies('Aaa', 'Bbb', 'Ccc')
+        self.vols['volC'] = {'mount': self.tmp + '\\C\\', 'label': 'C'}
+        one, two = self.move('', 'Aaa', 'Bbb'), self.move('', 'Ccc', vol='volC')
+        os.rmdir(self.movies_at)
+        self.assertEqual(self.offers(), ([(one, 2)], [(two, 1, 0)]))
+
+    def test_a_checked_folder_that_is_not_in_plex(self):
+        self.movies('Aaa', 'Bbb')
+        new = self.move('Films', 'Aaa')
+        os.rename(new + r'\Aaa', new + r'\Aaa (2001)')
+        self.watch('volA', 'Films')
+        self.file('volA', r'Films\New.2002.mkv')
+        self.assertEqual(self.offers(), ([], [(new, 2, 0)]))
+
+    def test_loose_files_that_got_folders_of_their_own(self):
         self.vols.pop('real')
         self.ready()
-        shutil.rmtree(self.vols['volB']['mount'] + 'Movies', True)
+        old, new = self.vols['volB']['mount'] + 'Movies', self.vols['volA']['mount'] + 'Films'
         for n in ('Aaa', 'Bbb', 'Ccc'):
-            self.in_plex(rf'{self.vols["volB"]["mount"]}Movies\{n}.2001.mkv', n, 2001)
-        self.file('volA', r'Downloads\Aaa.2001.mkv')
+            self.in_plex(self.file('volA', rf'Films\{n} (2001)\{n}.2001.mkv').replace(new, old).replace(f'{n} (2001)\\', ''), n, 2001)
+        self.in_plex(self.file('volA', r'Films\Ddd (2001)\Ddd.2001.mkv').replace(new, old + r'\Old'), 'Ddd', 2001)
         self.app._deep()
-        self.assertEqual(sorted(i['status'] for i in self.cycle().values()), ['gone', 'gone', 'moved'])
-        self.assertIsNone(self.app.data['folders']['plex'][0]['now'])
+        self.assertEqual(self.offers(), ([(new, 4)], []))
+
+    def test_never_mixes_libraries(self):
+        self.movies('Aaa', 'Bbb')
+        kids, tv = self.vols['volA']['mount'] + 'Kids', self.vols['volA']['mount'] + r'Media\TV'
+        self.watch('volA', 'Media')
+        for n in ('Moon', 'Star'):          # was in a library of its own, and is now among all movies
+            self.in_plex(self.file('volB', rf'Movies\{n}\{n}.2001.mkv').replace(self.movies_at, kids), n, 2001)
+        with closing(sqlite3.connect(self.db)) as c, c:
+            c.execute("insert into library_sections values(4,'Kids',1)")
+            c.execute("update metadata_items set library_section_id=4 where title in ('Moon','Star')")
+        self.location(4, kids)
+        self.location(2, tv)
+        self.file('volA', r'Media\TV\Show\Show.S01E01.mkv')
+        self.file('volA', r'Media\Loose.2001.mkv')           # its folder holds the shows
+        self.file('volA', r'Media\Films\Ccc\Ccc.2001.mkv')
+        self.file('volA', r'Media\Films\Ddd\Ddd.2001.mkv')
+        self.assertEqual(self.offers(), ([], [(self.vols['volA']['mount'] + r'Media\Films', 2, 0)]))
+
+    def test_whole_drive_next_to_another_library(self):
+        self.vols.pop('real')
+        new = self.vols['volA']['mount']
+        self.location(1, 'Q:\\')
+        self.location(2, new + 'TV')
+        self.watch('volA', 'TV')
+        self.file('volA', r'TV\Show\Show.S01E01.mkv')
+        self.in_plex(self.file('volA', r'Drama\Film\Film.2001.mkv').replace(new, 'Q:\\'), 'Film', 2001)
+        self.assertEqual(self.offers(), ([], [(new + 'Drama', 1, 0)]), 'the shows would end up among the movies')
+        self.location(2, 'Q:\\TV')       # they were on that drive before, too
+        self.assertEqual(self.offers(), ([(new.rstrip('\\'), 1)], []))
+
+    def test_tidied_inside_the_same_folder(self):
+        self.movies('Aaa', 'Bbb')
+        self.move(r'Movies\A to Z', 'Aaa', 'Bbb', vol='volB')
+        self.assertEqual((self.offers(), self.searches), (([], []), []))
+        self.assertTrue(self.old_movies()['exists'])
+
+    def test_a_few_stray_files_are_not_a_moved_folder(self):
+        self.movies('Aaa', 'Bbb', 'Ccc')
+        stray = self.move('Downloads', 'Aaa')
+        shutil.rmtree(self.movies_at)
+        self.app._deep()
+        self.assertEqual(self.offers(), ([], [(stray, 1, 0)]), 'offered by itself, not as the new place for all')
 
     def test_folder_moved_into_another_plex_folder(self):
         self.ready('Aaa')
@@ -276,12 +385,31 @@ class Flow(unittest.TestCase):
         row = next(f for f in self.app.data['folders']['plex'] if f['path'] == 'Q:\\Films')
         self.assertEqual((row['need'], row['canForget']), ([], True))
 
+    def test_copies_of_an_unplugged_drive_are_not_offered(self):
+        self.movies('Aaa', 'Bbb', 'Ccc')
+        self.file('volA', r'Backup\Aaa\Aaa.2001.mkv')
+        self.app._deep()
+        os.rename(self.vols.pop('volB')['mount'], self.tmp + '\\unplugged')
+        self.assertEqual(self.offers(), ([], []))
+        self.assertEqual(self.app.data['items'][0]['status'], 'moved')
+
+    def test_searches_for_a_drive_only_if_it_was_never_seen(self):
+        self.movies('Aaa', 'Bbb')
+        drive = self.vols.pop('volB')
+        os.rename(drive['mount'], self.tmp + '\\unplugged')
+        self.assertEqual({i['status'] for i in self.cycle().values()}, {'unplugged'})
+        self.assertEqual(self.searches, [], 'it is only unplugged')
+        self.location(1, 'Q:\\Films')
+        self.in_plex(r'Q:\Films\Film.2001.mkv', 'Film', 2001)
+        self.cycle()
+        self.assertEqual(self.searches, [1])
+
     def test_folders_put_back_if_plex_misbehaves(self):
         self.shifted()
         self.stubborn = True
         with self.assertRaisesRegex(ValueError, 'put back'):
             self.app.change_folders('fix', {})
-        self.assertEqual(self.locations(1), sorted(['Q:\\M', self.tmp]))
+        self.assertEqual(self.locations(1), sorted(['Q:\\M', self.other]))
 
     def test_very_long_path_as_plex_writes_it(self):
         self.ready('Aaa')
@@ -307,10 +435,13 @@ class Flow(unittest.TestCase):
         self.ready()
         self.watch('volA', 'New')
         new = self.vols['volA']['mount'] + 'New'
+        self.file('volA', r'New\Film.2001.mkv')
+        self.file('volA', r'New\Show.S01E01.mkv')
+        self.assertEqual(self.offers(), ([], [(new, 1, 1)]))
         self.app.change_folders('use', {'path': new, 'library': '1'})
         self.assertIn(new, self.locations(1))
         self.assertEqual(len(self.locations(1)), 2)
-        with self.assertRaisesRegex(ValueError, 'not checking'):
+        with self.assertRaisesRegex(ValueError, 'waiting'):
             self.app.change_folders('use', {'path': 'C:\\Windows', 'library': '1'})
 
     def test_waits_while_plex_scans(self):
